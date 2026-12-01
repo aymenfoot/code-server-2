@@ -35,11 +35,6 @@ else
   echo "ثم قم بمصادقة الخادم عبر واجهة ويب Tailscale أو باستخدام Auth Key."
 fi
 
-# تمكين subnet router للسماح للخوادم الأخرى بالوصول إلى الخدمات عبر Tailscale
-echo ""
-echo "تكوين Tailscale ك subnet router (للوصول إلى الخدمات الداخلية)..."
-sudo tailscale up --accept-routes --advertise-routes=100.64.0.0/10 2>/dev/null || true
-
 # عرض الحالة النهائية
 echo ""
 echo "=== حالة Tailscale النهائية ==="
@@ -52,5 +47,5 @@ echo ""
 echo "=== نصائح لشبكة خاصة بين الخوادم ==="
 echo "1. أضف جميع الخوادم إلى نفس Tailnet (شبكة Tailscale واحدة)"
 echo "2. استخدم عناوين Tailscale الداخلية (100.x.y.z) للتواصل بين الخوادم"
-echo "3. يمكن للخوادم الأخرى الوصول إلى LiteLLM على Server 1 عبر عنوان Tailscale الخاص به"
+echo "3. يمكن للخوادم الأخرى الوصول إلى الخدمات الداخلية عبر عنوان Tailscale الخاص بكل خادم"
 echo "4. لأمان إضافي، قم بتقييد الوصول إلى المنافذ الداخلية عبر Tailscale ACL"

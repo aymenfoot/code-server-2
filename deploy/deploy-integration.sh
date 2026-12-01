@@ -91,7 +91,7 @@ case "$DETECTED_PKG" in
     ;;
 esac
 
-# 2.5. إعداد ملف Swap للتعامل مع limited RAM (2GB على Server 1)
+# 2.5. إعداد ملف Swap للتعامل مع limited RAM
 echo ""
 echo "الخطوة 2.5/15: إعداد ملف Swap للتعامل مع limited RAM..."
 SWAP_SIZE="${SWAP_SIZE:-2G}"
@@ -326,15 +326,14 @@ if command -v tailscale >/dev/null 2>&1; then
     echo "انضمام إلى Tailnet المشروع باستخدام Auth Key..."
     sudo tailscale up \
       --authkey="${TAILSCALE_AUTH_KEY}" \
-      --hostname="${TAILSCALE_HOSTNAME:-code-server-1}" \
+      --hostname="${TAILSCALE_HOSTNAME:-code-server}" \
       --accept-routes \
-      --advertise-routes=100.64.0.0/10 \
       2>/dev/null || true
     echo "تم الانضمام إلى Tailnet المشروع. تحقق باستخدام: sudo tailscale status"
   else
     echo "تحذير: TAILSCALE_AUTH_KEY غير مضبوط في ملف .env."
     echo "للانضمام لاحقًا، نفذ على هذا الخادم:"
-    echo "  sudo tailscale up --authkey=tskey-auth-... --hostname=code-server-1 --accept-routes --advertise-routes=100.64.0.0/10"
+    echo "  sudo tailscale up --authkey=tskey-auth-... --hostname=code-server --accept-routes"
   fi
 else
   echo "تحذير: Tailscale غير مثبت. يمكن تثبيته لاحقاً يدوياً."
