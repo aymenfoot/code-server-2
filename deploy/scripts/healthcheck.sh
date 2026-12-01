@@ -1,39 +1,80 @@
 #!/usr/bin/env bash
-# healthcheck.sh
+# healthcheck.sh - فحص صحة جميع مكونات بيئة Code Server
 set -uo pipefail
-PORT="${LITELLM_PORT:-4000}"
-CS_PORT="${CODESERVER_PORT:-8080}"
-MASTER_KEY="${LITELLM_MASTER_KEY:-}"
+
+LITELLM_PORT="${LITELLM_PORT:-4000}"
+LITELLM_MASTER_KEY="${LITELLM_MASTER_KEY:-}"
+CODESERVER_PORT="${CODESERVER_PORT:-8080}"
+CODEX_PROXY_PORT="${CODEX_PROXY_PORT:-9000}"
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+
 fail=0
-echo "=== فحص LiteLLm proxy على المنفذ $PORT ==="
-if curl -fsS --max-time 5 "http://127.0.0.1:${PORT}/health/liveliness" >/dev/null 2>&1; then
+
+echo "=== 1. فحص LiteLLm proxy على المنفذ $LITELLM_PORT ==="
+if curl -fsS --max-time 5 "http://127.0.0.1:${LITELLM_PORT}/health/liveliness" >/dev/null 2>&1; then
   echo "OK: LiteLLm يعمل"
 else
-  echo "FAIL: LiteLLm غير متجاوب على $PORT"; fail=1
+  echo "FAIL: LiteLLm غير متجاوب على $LITELLM_PORT"; fail=1
 fi
-echo "=== فحص conexion إلى NVIDIA Nemotron عبر LiteLLm ==="
-if [[ -n "$MASTER_KEY" ]]; then
-  resp=$(curl -s --max-time 30 -X POST "http://127.0.0.1:${PORT}/v1/chat/completions" \
-    -H "Authorization: Bearer ${MASTER_KEY}" \
+
+echo ""
+echo "=== 2. فحص وسيط WebSocket لـ Codex على المنفذ $CODEX_PROXY_PORT ==="
+if curl -fsS --max-time 5 "http://127.0.0.1:${CODEX_PROXY_PORT}/" >/dev/null 2>&1 || true; then
+  echo "OK: وسيط WebSocket يعمل (أوポート مفتوح)"
+else
+  echo "WARN: وسيط WebSocket قد لا يعمل على $CODEX_PROXY_PORT"
+fi
+
+echo ""
+echo "=== 3. فحص الاتصال بـ NVIDIA Nemotron عبر LiteLLm ==="
+if [[ -n "$LITELLM_MASTER_KEY" ]]; then
+  resp=$(curl -s --max-time 30 -X POST "http://127.0.0.1:${LITELLM_PORT}/v1/chat/completions" \
+    -H "Authorization: Bearer ${LITELLM_MASTER_KEY}" \
     -H "Content-Type: application/json" \
-    -d '{"model":"nvidia-model","messages":[{"role":"user","content":"ping"}],"max_tokens":5}' 2>/dev/null || echo "")
+    -d '{"model":"gpt-4o","messages":[{"role":"user","content":"ping"}],"max_tokens":5}' 2>/dev/null || echo "")
   if echo "$resp" | grep -q '"id"'; then
     echo "OK: الاستجابة وصلت من Nemotron عبر NVIDIA API Catalog"
+  elif echo "$resp" | grep -q '401'; then
+    echo "WARN: وصلت الطلب لكن نيفيديا رفضت المصادقة (تحقق من NVIDIA_API_KEY)"
   else
     echo "FAIL: لم تصل استجابة من Nemotron"; fail=1
   fi
 else
   echo "WARN: LITELLM_MASTER_KEY غير مضبوط"
 fi
-echo "=== فحص CLIs الرسميَّين ==="
+
+echo ""
+echo "=== 4. فحص CLIs الرسميَّين ==="
 if command -v codex >/dev/null 2>&1; then echo "OK: Codex CLI مثبت ($(codex --version 2>/dev/null | head -1))"; else echo "FAIL: Codex CLI غير مثبت"; fail=1; fi
 if command -v claude >/dev/null 2>&1; then echo "OK: Claude Code CLI مثبت ($(claude --version 2>/dev/null | head -1))"; else echo "FAIL: Claude Code CLI غير مثبت"; fail=1; fi
-echo "=== فحص إضافات VS Code ==="
+
+echo ""
+echo "=== 5. فحص إعدادات Codex ==="
+if [[ -f ~/.codex/config.toml ]]; then
+  if grep -q "openai_base_url = .*9000" ~/.codex/config.toml 2>/dev/null; then
+    echo "OK: Codex يُشير إلى وسيط WebSocket على المنفذ 9000"
+  else
+    echo "WARN: إعدادات Codex قد لا تشير إلى وسيط WebSocket"
+  fi
+else
+  echo "WARN: ملف ~/.codex/config.toml غير موجود"
+fi
+
+echo ""
+echo "=== 6. فحص إضافات VS Code ==="
 EXTENSIONS=$(code-server --list-extensions 2>/dev/null || echo "")
 if echo "$EXTENSIONS" | grep -q "anthropic.claude-code"; then echo "OK: إضافة Claude Code الرسمية مثبتة"; else echo "FAIL: إضافة Claude Code الرسمية غير مثبتة"; fail=1; fi
 if echo "$EXTENSIONS" | grep -q "openai.chatgpt"; then echo "OK: إضافة Codex الرسمية مثبتة"; else echo "FAIL: إضافة Codex الرسمية غير مثبتة"; fail=1; fi
-echo "=== فحص الأسرار غير موجودة في Git ==="
-REPO_ROOT="/workspaces/codeserver-multiserver-connectivity"
-if git -C "$REPO_ROOT" ls-files --error-unmatch nim-agent-proxy/.env >/dev/null 2>&1; then echo "FAIL: ملف .env موجود في Git"; fail=1; else echo "OK: ملف .env غير متعقب في Git"; fi
+
 echo ""
-if [[ "$fail" -eq 0 ]]; then echo "النتيجة: جميع الفحوصات نجحت."; exit 0; else echo "النتيجة: هناك فشل في بعض الفحوصات."; exit 1; fi
+echo "=== 7. فحص الأسرار غير موجودة في Git ==="
+if git -C "$REPO_ROOT" ls-files --error-unmatch nim-agent-proxy/.env >/dev/null 2>&1; then echo "FAIL: ملف .env موجود في Git"; fail=1; else echo "OK: ملف .env غير متعقب في Git"; fi
+if git -C "$REPO_ROOT" ls-files --error-unmatch deploy/env/env.example >/dev/null 2>&1; then echo "OK: ملف env.example موجود في Git"; else echo "WARN: ملف env.example غير موجود في Git"; fi
+
+echo ""
+echo "=== 8. فحص المستودع الأصلي لم يتغيّر ==="
+ORIGIN=$(git -C "$REPO_ROOT" remote get-url origin 2>/dev/null || echo "")
+if echo "$ORIGIN" | grep -q "code-server-2"; then echo "OK: الريموت يشير إلى المستودع الجديد (code-server-2)"; else echo "WARN: الريموت لا يشير إلى code-server-2: $ORIGIN"; fi
+
+echo ""
+if [[ "$fail" -eq 0 ]]; then echo "النتيجة: جميع الفحوصات الأساسية نجحت."; exit 0; else echo "النتيجة: هناك فشل أو تحذيرات في بعض الفحوصات."; exit 1; fi

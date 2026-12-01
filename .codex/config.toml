@@ -1,6 +1,7 @@
 model = "gpt-4o"
 model_catalog_json = "/home/codespace/.codex/model_catalog.json"
+openai_base_url = "http://127.0.0.1:9000/v1"
 
 [shell_environment_policy]
 inherit = "all"
-set = { NVIDIA_API_KEY = "anything" }
+set = { OPENAI_API_KEY = "anything" }

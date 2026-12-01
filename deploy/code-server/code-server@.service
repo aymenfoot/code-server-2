@@ -11,11 +11,11 @@ WorkingDirectory=/home/%i
 EnvironmentFile=-/home/%i/.codeserver.env
 Environment=ANTHROPIC_BASE_URL=http://127.0.0.1:4000
 Environment=ANTHROPIC_AUTH_TOKEN=anything
-Environment=ANTHROPIC_MODEL=nvidia-model
-Environment=ANTHROPIC_SMALL_FAST_MODEL=nvidia-model
-Environment=ANTHROPIC_DEFAULT_OPUS_MODEL=nvidia-model
-Environment=ANTHROPIC_DEFAULT_SONNET_MODEL=nvidia-model
-Environment=ANTHROPIC_DEFAULT_HAIKU_MODEL=nvidia-model
+Environment=ANTHROPIC_MODEL=gpt-4o
+Environment=ANTHROPIC_SMALL_FAST_MODEL=gpt-4o
+Environment=ANTHROPIC_DEFAULT_OPUS_MODEL=gpt-4o
+Environment=ANTHROPIC_DEFAULT_SONNET_MODEL=gpt-4o
+Environment=ANTHROPIC_DEFAULT_HAIKU_MODEL=gpt-4o
 Environment=CLAUDE_CODE_MAX_CONTEXT_TOKENS=131072
 Environment=CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1
 ExecStart=/usr/bin/code-server --config /home/%i/.config/code-server/config.yaml

@@ -1,5 +1,6 @@
 general_settings:
   allow_requests_on_db_unavailable: true
+  dangerously_permit_weak_or_unset_master_key: true
 
 model_list:
   - model_name: gpt-4o
@@ -9,3 +10,4 @@ model_list:
       api_key: os.environ/NVIDIA_API_KEY
       drop_params: true
       additional_drop_params: ["client_metadata"]
+      use_responses_lite: true

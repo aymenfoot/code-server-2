@@ -1,0 +1,18 @@
+[Unit]
+Description=Codex WebSocket Proxy for LiteLLM (bridges Responses WebSocket to HTTP)
+After=litellm-proxy.service
+Wants=litellm-proxy.service
+
+[Service]
+Type=exec
+User=codeserver
+Group=codeserver
+WorkingDirectory=/opt/nim-agent-proxy
+EnvironmentFile=/opt/nim-agent-proxy/.env
+ExecStart=/usr/bin/python3 /opt/nim-agent-proxy/codex-websocket-proxy.py
+Restart=always
+RestartSec=5
+Environment=PYTHONUNBUFFERED=1
+
+[Install]
+WantedBy=multi-user.target

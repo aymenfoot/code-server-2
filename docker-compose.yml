@@ -1,0 +1,87 @@
+services:
+  litellm-proxy:
+    image: ghcr.io/berriai/litellm:main
+    container_name: litellm-proxy
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:4000:4000"
+    environment:
+      - NVIDIA_API_KEY=${NVIDIA_API_KEY}
+      - LITELLM_MASTER_KEY=${LITELLM_MASTER_KEY}
+    volumes:
+      - ./nim-agent-proxy/config/nvidiaAPI/litellm_config.yaml:/opt/nim-agent-proxy/config/nvidiaAPI/litellm_config.yaml:ro
+      - ./nim-agent-proxy/.env:/opt/nim-agent-proxy/.env:ro
+    command: >
+      litellm
+      --config /opt/nim-agent-proxy/config/nvidiaAPI/litellm_config.yaml
+      --host 0.0.0.0
+      --port 4000
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:4000/health/liveliness"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
+  codex-websocket-proxy:
+    image: python:3.14-slim
+    container_name: codex-websocket-proxy
+    restart: unless-stopped
+    depends_on:
+      litellm-proxy:
+        condition: service_healthy
+    environment:
+      - LITELLM_URL=http://litellm-proxy:4000/v1/responses
+      - LITELLM_MASTER_KEY=${LITELLM_MASTER_KEY}
+      - PROXY_HOST=0.0.0.0
+      - PROXY_PORT=9000
+    volumes:
+      - ./deploy/scripts/codex-websocket-proxy.py:/app/proxy.py:ro
+    working_dir: /app
+    command: >
+      sh -c "pip install websockets httpx >/dev/null 2>&1 && python proxy.py"
+    ports:
+      - "127.0.0.1:9000:9000"
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import websockets; print('ok')"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 5s
+
+  code-server:
+    image: codercom/code-server:4.146.0
+    container_name: code-server
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8080:8080"
+    environment:
+      - PASSWORD=${CODESERVER_PASSWORD}
+      - ANTHROPIC_BASE_URL=http://litellm-proxy:4000
+      - ANTHROPIC_AUTH_TOKEN=anything
+      - ANTHROPIC_MODEL=gpt-4o
+      - ANTHROPIC_SMALL_FAST_MODEL=gpt-4o
+      - ANTHROPIC_DEFAULT_OPUS_MODEL=gpt-4o
+      - ANTHROPIC_DEFAULT_SONNET_MODEL=gpt-4o
+      - ANTHROPIC_DEFAULT_HAIKU_MODEL=gpt-4o
+      - CLAUDE_CODE_MAX_CONTEXT_TOKENS=131072
+      - CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1
+    volumes:
+      - ./deploy/code-server/config.yaml:/home/coder/.config/code-server/config.yaml:ro
+      - code-server-data:/home/coder/.local/share/code-server
+      - code-server-config:/home/coder/.config/code-server
+    command: >
+      code-server
+      --config /home/coder/.config/code-server/config.yaml
+      --bind-addr 0.0.0.0:8080
+      --auth password
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
+volumes:
+  code-server-data:
+  code-server-config:
