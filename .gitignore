@@ -1,0 +1,31 @@
+# أسرار البيئة (لا تُرفع أبدًا إلى Git)
+.env
+.env.local
+.env.*.local
+deploy/.env
+nim-agent-proxy/.env
+**/.env
+
+# دوائر البناء والتطوير
+.venv/
+venv/
+__pycache__/
+*.pyc
+*.pyo
+node_modules/
+.npm/
+.DS_Store
+Thumbs.db
+
+# code-server
+.coder/
+.vscode/
+*.code-workspace
+
+# دوائر النشر المؤقتة
+/opt/nim-agent-proxy/.env
+
+# قواعد بيانات SQLite محلية (إن وجدت)
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm

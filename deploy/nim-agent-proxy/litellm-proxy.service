@@ -1,0 +1,18 @@
+[Unit]
+Description=LiteLLM API proxy for Codex and Claude Code (NVIDIA Nemotron via NVIDIA API Catalog)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=exec
+User=codeserver
+Group=codeserver
+WorkingDirectory=/opt/nim-agent-proxy
+EnvironmentFile=/opt/nim-agent-proxy/.env
+ExecStart=litellm --config /opt/nim-agent-proxy/config/nvidiaAPI/litellm_config.yaml --host 127.0.0.1 --port 4000
+Restart=always
+RestartSec=5
+Environment=LITELLM_LOG=WARNING
+
+[Install]
+WantedBy=multi-user.target

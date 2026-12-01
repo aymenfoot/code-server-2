@@ -1,0 +1,30 @@
+[Unit]
+Description=Code Server (internal, عبر البروكسي فقط) للمستخدم %i
+After=network-online.target litellm-proxy.service
+Wants=network-online.target
+
+[Service]
+Type=exec
+User=%i
+Group=%i
+WorkingDirectory=/home/%i
+EnvironmentFile=-/home/%i/.codeserver.env
+Environment=ANTHROPIC_BASE_URL=http://127.0.0.1:4000
+Environment=ANTHROPIC_AUTH_TOKEN=anything
+Environment=ANTHROPIC_MODEL=nvidia-model
+Environment=ANTHROPIC_SMALL_FAST_MODEL=nvidia-model
+Environment=ANTHROPIC_DEFAULT_OPUS_MODEL=nvidia-model
+Environment=ANTHROPIC_DEFAULT_SONNET_MODEL=nvidia-model
+Environment=ANTHROPIC_DEFAULT_HAIKU_MODEL=nvidia-model
+Environment=CLAUDE_CODE_MAX_CONTEXT_TOKENS=131072
+Environment=CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1
+ExecStart=/usr/bin/code-server --config /home/%i/.config/code-server/config.yaml
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+ProtectSystem=full
+ProtectHome=true
+ReadWritePaths=/home/%i/project /home/%i/.local/share/code-server /home/%i/.config/code-server
+
+[Install]
+WantedBy=multi-user.target
