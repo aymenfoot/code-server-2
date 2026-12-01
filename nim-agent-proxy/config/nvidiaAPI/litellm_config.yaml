@@ -1,11 +1,9 @@
 general_settings:
   allow_requests_on_db_unavailable: true
   dangerously_permit_weak_or_unset_master_key: true
-  # تكوين التدوير التلقائي بين مفاتيح NVIDIA الأربعة
-  # LiteLLM Router يوزع الطلبات بين deployments متعددة لنفس الموديل
 
 model_list:
-  # Deployment 1 - المفتاح الأول
+  # Deployment 1 - المفتاح الأول (أساسي)
   - model_name: gpt-4o
     litellm_params:
       model: nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b
@@ -13,11 +11,8 @@ model_list:
       api_key: os.environ/NVIDIA_API_KEY
       drop_params: true
       additional_drop_params: ["client_metadata", "generate", "type"]
-      # إعدادات retry و cooldown للمفتاح الأول
-      max_retries: 3
       timeout: 60
-      # استخدام هذا deployment كخيار أول
-      priority: 1
+      max_retries: 2
 
   # Deployment 2 - المفتاح الثاني (fallback عند فشل الأول)
   - model_name: gpt-4o
@@ -27,9 +22,8 @@ model_list:
       api_key: os.environ/NVIDIA_API_KEY_2
       drop_params: true
       additional_drop_params: ["client_metadata", "generate", "type"]
-      max_retries: 3
       timeout: 60
-      priority: 2
+      max_retries: 2
 
   # Deployment 3 - المفتاح الثالث (fallback عند فشل الثاني)
   - model_name: gpt-4o
@@ -39,9 +33,8 @@ model_list:
       api_key: os.environ/NVIDIA_API_KEY_3
       drop_params: true
       additional_drop_params: ["client_metadata", "generate", "type"]
-      max_retries: 3
       timeout: 60
-      priority: 3
+      max_retries: 2
 
   # Deployment 4 - المفتاح الرابع (fallback أخير)
   - model_name: gpt-4o
@@ -51,15 +44,13 @@ model_list:
       api_key: os.environ/NVIDIA_API_KEY_4
       drop_params: true
       additional_drop_params: ["client_metadata", "generate", "type"]
-      max_retries: 3
       timeout: 60
-      priority: 4
+      max_retries: 2
 
-# إعدادات التوزيع بين النشرات (load balancing)
 router:
-  # توزيع الطلبات بين جميع النشرات المتاحة
-  route_type: "load-balance"
-  # إعادة المحاولة عند فشل déploiement واحد
-  max_retries: 3
-  # مهلة الانتظار بين المحاولات (ثوانٍ)
+  # Strategy: يُحاول النشر الأول، وعند فشل 429/timeout ينتقل إلى التالي
+  strategy: simple
+  # الحد الأقصى لعدد المحاولات عبر جميع النشرات
+  max_retries: 2
+  # مدة الانتظار بين المحاولات (ثوانٍ)
   retry_interval: 5
