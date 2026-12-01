@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # deploy-integration.sh - سكريبت النشر المتكامل لبيئة Code Server Multi-Server Connectivity
-# يدعم: AlmaLinux 8، Rocky Linux 8 (أرا كلoud)، Ubuntu/Debian (ثانوي)
+# يدعم: AlmaLinux 8/9، Rocky Linux 8/9 (أرا كلoud)، Ubuntu/Debian (ثانوي)
 # يُنفّذ على الخادم المستهدف بعد نسخ المستودع وتعبئة .env
 set -euo pipefail
 
@@ -76,11 +76,14 @@ echo "الخطوة 1/15: تثبيت المتطلبات الأساسية..."
 case "$DETECTED_PKG" in
   dnf|yum)
     sudo dnf makecache --refresh 2>/dev/null || true
-    install_packages curl wget git python3 python3-pip nginx firewalld epel-release
-    # تفعيل مستودع CRB/PowerTools لـ Rocky Linux و AlmaLinux 8
+    install_packages curl wget git python3 python3-pip nginx firewalld
+    # تفعيل مستودع CRB/PowerTools لـ Rocky Linux و AlmaLinux
     if command -v dnf >/dev/null 2>&1; then
+      # Rocky Linux 9 / AlmaLinux 9: CRB
       sudo dnf config-manager --set-enabled crb 2>/dev/null || \
+      # Rocky Linux 8 / AlmaLinux 8: PowerTools
       sudo dnf config-manager --set-enabled powertools 2>/dev/null || \
+      # قديمة: CodeReady Builder
       sudo dnf config-manager --set-enabled CodeReady\ Builder 2>/dev/null || true
     fi
     ;;
@@ -175,7 +178,7 @@ echo "الخطوة 3/15: تثبيت Node.js و npm..."
 if ! command -v node >/dev/null 2>&1; then
   case "$DETECTED_PKG" in
     dnf|yum)
-      sudo dnf module enable nodejs:18 2>/dev/null || sudo dnf module enable nodejs:16 2>/dev/null || true
+      sudo dnf module enable nodejs:18 2>/dev/null || sudo dnf module enable nodejs:20 2>/dev/null || sudo dnf module enable nodejs:16 2>/dev/null || true
       install_packages nodejs npm || true
       ;;
     apt-get)
