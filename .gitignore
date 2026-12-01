@@ -6,6 +6,13 @@ deploy/.env
 nim-agent-proxy/.env
 **/.env
 
+# شهادات TLS (لا تُرفع إلى Git)
+/etc/code-server/tls/
+*.pem
+*.key
+*.crt
+*.csr
+
 # دوائر البناء والتطوير
 .venv/
 venv/
