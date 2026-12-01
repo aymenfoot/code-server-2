@@ -351,6 +351,19 @@ sudo systemctl start codex-websocket-proxy.service 2>/dev/null || true
 sudo systemctl enable "code-server@${CURRENT_USER}.service" 2>/dev/null || true
 sudo systemctl start "code-server@${CURRENT_USER}.service" 2>/dev/null || true
 
+# تحسين إعدادات Code Server لبيئة limited RAM (2GB)
+echo ""
+echo "الخطوة 15.5/15: تحسين إعدادات Code Server لـ limited RAM..."
+sudo mkdir -p "/etc/systemd/system/code-server@${CURRENT_USER}.service.d"
+sudo tee "/etc/systemd/system/code-server@${CURRENT_USER}.service.d/override.conf" > /dev/null << SYSTEOF
+[Service]
+Environment=NODE_OPTIONS="--max-old-space-size=512 --max-semi-space-size=16"
+Environment=CODE_SERVER_DISABLE_TELEMETRY=1
+SYSTEOF
+sudo systemctl daemon-reload
+sudo systemctl restart "code-server@${CURRENT_USER}.service" 2>/dev/null || true
+echo "تم تطبيق تحسينات الذاكرة على Code Server."
+
 # 16. إعداد HTTPS (اختياري، يحتاج نطاق DNS حقيقي)
 echo ""
 echo "الخطوة 15/15: إعداد HTTPS (اختياري، يحتاج نطاق DNS حقيقي)..."
