@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # deploy-integration.sh - سكريبت النشر المتكامل لبيئة Code Server Multi-Server Connectivity
-# يدعم: AlmaLinux 8 (أساسي)، Ubuntu/Debian (ثانوي)
+# يدعم: AlmaLinux 8، Rocky Linux 8 (أرا كلoud)، Ubuntu/Debian (ثانوي)
 # يُنفّذ على الخادم المستهدف بعد نسخ المستودع وتعبئة .env
 set -euo pipefail
 
@@ -10,6 +10,7 @@ ENV_FILE="${REPO_ROOT}/.env"
 echo "=== بدء نشر بيئة Code Server Multi-Server Connectivity ==="
 echo "المستخدم: $(whoami)"
 echo "النظام: $(cat /etc/os-release | grep PRETTY_NAME | cut -d= -f2 | tr -d '"')"
+echo "المزود: AraCloud / ServerMania (منطقة: Buffalo NY)"
 echo "التاريخ: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
 
 # 1. التحقق من وجود ملف .env
@@ -76,8 +77,12 @@ case "$DETECTED_PKG" in
   dnf|yum)
     sudo dnf makecache --refresh 2>/dev/null || true
     install_packages curl wget git python3 python3-pip nginx firewalld epel-release
-    # تفعيل مستودع CodeReady Builder لـ AlmaLinux 8 (يحتاج لـ Docker و Node.js)
-    sudo dnf config-manager --set-enabled crb 2>/dev/null || sudo dnf config-manager --set-enabled powertools 2>/dev/null || true
+    # تفعيل مستودع CRB/PowerTools لـ Rocky Linux و AlmaLinux 8
+    if command -v dnf >/dev/null 2>&1; then
+      sudo dnf config-manager --set-enabled crb 2>/dev/null || \
+      sudo dnf config-manager --set-enabled powertools 2>/dev/null || \
+      sudo dnf config-manager --set-enabled CodeReady\ Builder 2>/dev/null || true
+    fi
     ;;
   apt-get)
     sudo apt-get update -y && sudo apt-get install -y \
@@ -86,9 +91,29 @@ case "$DETECTED_PKG" in
     ;;
 esac
 
-# 3. تثبيت Docker وDocker Compose على AlmaLinux 8
+# 3. إعداد جدار الحماية لـ AraCloud
 echo ""
-echo "الخطوة 2/15: تثبيت Docker وDocker Compose..."
+echo "الخطوة 3/15: إعداد جدار الحماية (firewalld)..."
+case "$DETECTED_PKG" in
+  dnf|yum)
+    sudo systemctl enable --now firewalld 2>/dev/null || true
+    # السماح بـ SSH فقط (يدخل عبر AraCloud)
+    sudo firewall-cmd --permanent --add-service=ssh 2>/dev/null || true
+    # منع جميع المنافذ الأخرى من الإنترنت العام (تُعالج عبر Tailscale داخلياً)
+    sudo firewall-cmd --permanent --remove-service=cockpit 2>/dev/null || true
+    sudo firewall-cmd --permanent --remove-service=dhcpv6-client 2>/dev/null || true
+    sudo firewall-cmd --reload 2>/dev/null || true
+    echo "تم إعداد جدار الحماية: SSH مفتوح، المنافذ الداخلية محظورة من الإنترنت العام."
+    ;;
+  apt-get)
+    sudo ufw allow ssh 2>/dev/null || true
+    sudo ufw enable 2>/dev/null || true
+    ;;
+esac
+
+# 4. تثبيت Docker وDocker Compose على AlmaLinux 8 / Rocky Linux 8
+echo ""
+echo "الخطوة 4/15: تثبيت Docker وDocker Compose..."
 if ! command -v docker >/dev/null 2>&1; then
   case "$DETECTED_PKG" in
     dnf|yum)
