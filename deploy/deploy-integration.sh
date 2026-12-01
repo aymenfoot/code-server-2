@@ -91,6 +91,26 @@ case "$DETECTED_PKG" in
     ;;
 esac
 
+# 2.5. إعداد ملف Swap للتعامل مع limited RAM (2GB على Server 1)
+echo ""
+echo "الخطوة 2.5/15: إعداد ملف Swap للتعامل مع limited RAM..."
+SWAP_SIZE="${SWAP_SIZE:-2G}"
+if [[ ! -f /swapfile ]]; then
+  sudo fallocate -l "${SWAP_SIZE}" /swapfile 2>/dev/null || \
+  sudo dd if=/dev/zero of=/swapfile bs=1M count=$(echo "${SWAP_SIZE}" | sed 's/G//')000 2>/dev/null || true
+  if [[ -f /swapfile ]]; then
+    sudo chmod 600 /swapfile
+    sudo mkswap /swapfile 2>/dev/null || true
+    sudo swapon /swapfile 2>/dev/null || true
+    echo "/swapfile none swap sw 0 0" | sudo tee -a /etc/fstab 2>/dev/null || true
+    echo "تم إعداد ملف Swap بحجم ${SWAP_SIZE}."
+  else
+    echo "تحذير: فشل إنشاء ملف Swap. قد يؤثر ذلك على الأداء مع limited RAM."
+  fi
+else
+  echo "ملف Swap موجود بالفعل."
+fi
+
 # 3. إعداد جدار الحماية لـ AraCloud
 echo ""
 echo "الخطوة 3/15: إعداد جدار الحماية (firewalld)..."
@@ -297,13 +317,25 @@ ReadWritePaths=/opt/nim-agent-proxy
 WantedBy=multi-user.target
 UNITEOF
 
-# 14. إعداد Tailscale والانضمام إلى الشبكة الخاصة
+# 14. إعداد Tailscale والانضمام إلى الشبكة الخاصة بين الخوادم
 echo ""
 echo "الخطوة 13/15: إعداد Tailscale للشبكة الخاصة بين الخوادم..."
 if command -v tailscale >/dev/null 2>&1; then
   sudo systemctl enable --now tailscaled 2>/dev/null || true
-  echo "تحديث: ابدأ تشغيل Tailscale على هذا الخادم باستخدام: sudo tailscale up"
-  echo "ثم أضف هذا الخادم إلى شبكة Tailscale نفسها التي ينضم إليها الخوادم الأخرى."
+  if [[ -n "${TAILSCALE_AUTH_KEY:-}" ]]; then
+    echo "انضمام إلى Tailnet المشروع باستخدام Auth Key..."
+    sudo tailscale up \
+      --authkey="${TAILSCALE_AUTH_KEY}" \
+      --hostname="${TAILSCALE_HOSTNAME:-code-server-1}" \
+      --accept-routes \
+      --advertise-routes=100.64.0.0/10 \
+      2>/dev/null || true
+    echo "تم الانضمام إلى Tailnet المشروع. تحقق باستخدام: sudo tailscale status"
+  else
+    echo "تحذير: TAILSCALE_AUTH_KEY غير مضبوط في ملف .env."
+    echo "للانضمام لاحقًا، نفذ على هذا الخادم:"
+    echo "  sudo tailscale up --authkey=tskey-auth-... --hostname=code-server-1 --accept-routes --advertise-routes=100.64.0.0/10"
+  fi
 else
   echo "تحذير: Tailscale غير مثبت. يمكن تثبيته لاحقاً يدوياً."
 fi
